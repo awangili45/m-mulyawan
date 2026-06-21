@@ -1,0 +1,481 @@
+//@version=6
+indicator("SMART MONEY RADAR ELITE AI HYBRID PRO", overlay=true, max_labels_count=500)
+
+//====================================================
+// INPUT
+//====================================================
+
+emaFast      = input.int(20, "EMA Fast")
+emaSlow      = input.int(50, "EMA Slow")
+volLen       = input.int(20, "Volume Average")
+rsiLen       = input.int(14, "RSI")
+atrLen       = input.int(14, "ATR")
+
+//====================================================
+// CORE
+//====================================================
+
+ema20   = ta.ema(close, emaFast)
+ema50   = ta.ema(close, emaSlow)
+
+avgVol  = ta.sma(volume, volLen)
+
+rsi     = ta.rsi(close, rsiLen)
+
+atr     = ta.atr(atrLen)
+
+//====================================================
+// TREND
+//====================================================
+
+bullTrend = ema20 > ema50
+bearTrend = ema20 < ema50
+
+//====================================================
+// SMART MONEY DETECTION
+//====================================================
+
+smartAccumulation =
+     volume > avgVol * 1.5 and
+     close > open and
+     close > ema20 and
+     rsi > 50
+
+smartDistribution =
+     volume > avgVol * 1.5 and
+     close < open and
+     close < ema20 and
+     rsi < 50
+
+//====================================================
+// LIQUIDITY SWEEP
+//====================================================
+
+buySweep =
+     low < ta.lowest(low, 5)[1] and
+     close > open
+
+sellSweep =
+     high > ta.highest(high, 5)[1] and
+     close < open
+
+//====================================================
+// BREAKOUT
+//====================================================
+
+breakout =
+     close > ta.highest(high, 15)[1] and
+     volume > avgVol * 1.5
+
+breakdown =
+     close < ta.lowest(low, 15)[1] and
+     volume > avgVol * 1.5
+
+//====================================================
+// RETAIL DETECTION
+//====================================================
+
+retailFomo =
+     high > high[1] and
+     close < high and
+     volume > avgVol * 1.2
+
+retailPanic =
+     low < low[1] and
+     close > low and
+     volume > avgVol * 1.2
+
+//====================================================
+// NEWS / INSIDER ACTIVITY
+//====================================================
+
+newsSpike =
+     volume > avgVol * 3 and
+     atr > ta.sma(atr, 20) * 1.8
+
+//====================================================
+// ABSORPTION DETECTION
+//====================================================
+
+absorption =
+     volume > avgVol * 2 and
+     (high - low) < atr * 0.8 and
+     close > open
+
+//====================================================
+// FAKE BREAKOUT
+//====================================================
+
+fakeBreakout =
+     high > ta.highest(high, 10)[1] and
+     close < high and
+     volume > avgVol * 1.5
+
+//====================================================
+// HIDDEN ACCUMULATION
+//====================================================
+
+hiddenAccumulation =
+     ta.stdev(close, 10) < atr and
+     volume > avgVol * 1.8
+
+//====================================================
+// SMART CANDLE STRENGTH
+//====================================================
+
+bullBody =
+     (close - open) > (high - low) * 0.6
+
+bearBody =
+     (open - close) > (high - low) * 0.6
+
+//====================================================
+// SCORE SYSTEM
+//====================================================
+
+buyScore = 0
+
+buyScore += smartAccumulation ? 30 : 0
+buyScore += buySweep ? 20 : 0
+buyScore += breakout ? 20 : 0
+buyScore += absorption ? 20 : 0
+buyScore += hiddenAccumulation ? 15 : 0
+buyScore += bullTrend ? 15 : 0
+buyScore += bullBody ? 10 : 0
+
+sellScore = 0
+
+sellScore += smartDistribution ? 30 : 0
+sellScore += sellSweep ? 20 : 0
+sellScore += breakdown ? 20 : 0
+sellScore += fakeBreakout ? 20 : 0
+sellScore += bearTrend ? 15 : 0
+sellScore += bearBody ? 10 : 0
+
+//====================================================
+// FINAL SIGNAL
+//====================================================
+
+weakBuy   = buyScore >= 40
+smartBuy  = buyScore >= 60
+strongBuy = buyScore >= 85
+
+weakSell   = sellScore >= 40
+smartSell  = sellScore >= 60
+strongSell = sellScore >= 85
+
+//====================================================
+// TARGET
+//====================================================
+
+tp1 = close + atr * 2
+tp2 = close + atr * 4
+sl  = close - atr * 1.5
+
+//====================================================
+// PLOT EMA
+//====================================================
+
+plot(ema20, color=color.aqua, linewidth=2)
+plot(ema50, color=color.orange, linewidth=2)
+
+//====================================================
+// BACKGROUND
+//====================================================
+
+bgcolor(strongBuy ? color.new(color.green, 88) : na)
+bgcolor(strongSell ? color.new(color.red, 88) : na)
+
+//====================================================
+// LABEL SMART BUY
+//====================================================
+
+if smartBuy
+    label.new(
+         bar_index,
+         low,
+         "SMART MONEY BUY\nScore: " + str.tostring(buyScore),
+         style=label.style_label_up,
+         color=color.lime,
+         textcolor=color.black
+     )
+
+if strongBuy
+    label.new(
+         bar_index,
+         low,
+         "STRONG INSTITUTIONAL BUY",
+         style=label.style_label_up,
+         color=color.green,
+         textcolor=color.white
+     )
+
+//====================================================
+// LABEL SMART SELL
+//====================================================
+
+if smartSell
+    label.new(
+         bar_index,
+         high,
+         "SMART MONEY SELL\nScore: " + str.tostring(sellScore),
+         style=label.style_label_down,
+         color=color.red,
+         textcolor=color.white
+     )
+
+if strongSell
+    label.new(
+         bar_index,
+         high,
+         "HEAVY DISTRIBUTION",
+         style=label.style_label_down,
+         color=color.maroon,
+         textcolor=color.white
+     )
+
+//====================================================
+// RETAIL LABEL
+//====================================================
+
+if retailFomo
+    label.new(
+         bar_index,
+         high,
+         "RETAIL FOMO",
+         style=label.style_label_down,
+         color=color.yellow,
+         textcolor=color.black
+     )
+
+if retailPanic
+    label.new(
+         bar_index,
+         low,
+         "RETAIL PANIC SELL",
+         style=label.style_label_up,
+         color=color.orange,
+         textcolor=color.black
+     )
+
+//====================================================
+// NEWS LABEL
+//====================================================
+
+if newsSpike
+    label.new(
+         bar_index,
+         high,
+         "NEWS / INSIDER ACTIVITY",
+         style=label.style_label_down,
+         color=color.purple,
+         textcolor=color.white
+     )
+
+//====================================================
+// ABSORPTION LABEL
+//====================================================
+
+if absorption
+    label.new(
+         bar_index,
+         low,
+         "ABSORPTION DETECTED",
+         style=label.style_label_up,
+         color=color.teal,
+         textcolor=color.white
+     )
+
+//====================================================
+// FAKE BREAKOUT LABEL
+//====================================================
+
+if fakeBreakout
+    label.new(
+         bar_index,
+         high,
+         "FAKE BREAKOUT",
+         style=label.style_label_down,
+         color=color.fuchsia,
+         textcolor=color.white
+     )
+
+//====================================================
+// HIDDEN ACCUMULATION LABEL
+//====================================================
+
+if hiddenAccumulation
+    label.new(
+         bar_index,
+         low,
+         "HIDDEN ACCUMULATION",
+         style=label.style_label_up,
+         color=color.blue,
+         textcolor=color.white
+     )
+
+//====================================================
+// SHAPE SIGNAL
+//====================================================
+
+plotshape(
+     strongBuy,
+     style=shape.triangleup,
+     location=location.belowbar,
+     color=color.green,
+     size=size.large,
+     title="STRONG BUY"
+)
+
+plotshape(
+     strongSell,
+     style=shape.triangledown,
+     location=location.abovebar,
+     color=color.red,
+     size=size.large,
+     title="STRONG SELL"
+)
+
+//====================================================
+// TP / SL
+//====================================================
+
+plot(
+     smartBuy ? tp1 : na,
+     color=color.green,
+     style=plot.style_linebr
+)
+
+plot(
+     smartBuy ? tp2 : na,
+     color=color.lime,
+     style=plot.style_linebr
+)
+
+plot(
+     smartBuy ? sl : na,
+     color=color.red,
+     style=plot.style_linebr
+)
+
+//====================================================
+// UNIVERSAL MARKET CHANGE
+//====================================================
+
+// Deteksi market
+isCrypto = syminfo.type == "crypto"
+isStock  = syminfo.type == "stock"
+isForex  = syminfo.type == "forex"
+
+//====================================================
+// CRYPTO REAL 24H
+//====================================================
+
+bars24h =
+     timeframe.isminutes ?
+     math.max(math.floor(1440 / timeframe.multiplier), 1) :
+     24
+
+cryptoPrice =
+     nz(close[bars24h], close)
+
+cryptoChange =
+     ((close - cryptoPrice) / cryptoPrice) * 100
+
+//====================================================
+// STOCK PREVIOUS CLOSE
+//====================================================
+
+prevClose =
+     request.security(
+         syminfo.tickerid,
+         "D",
+         close[1]
+     )
+
+stockChange =
+     ((close - prevClose) / prevClose) * 100
+
+//====================================================
+// FOREX SESSION CHANGE
+//====================================================
+
+forexOpen =
+     request.security(
+         syminfo.tickerid,
+         "D",
+         open
+     )
+
+forexChange =
+     ((close - forexOpen) / forexOpen) * 100
+
+//====================================================
+// FINAL AUTO CHANGE
+//====================================================
+
+finalChange =
+     isCrypto ? cryptoChange :
+     isStock  ? stockChange  :
+     forexChange
+
+//====================================================
+// STYLE
+//====================================================
+
+bullMarket =
+     finalChange >= 0
+
+changeColor =
+     bullMarket ? color.lime : color.red
+
+panelBg =
+     color.new(color.black, 85)
+
+arrow =
+     bullMarket ? "▲ " : "▼ "
+
+marketLabel =
+     isCrypto ? "CRYPTO" :
+     isStock  ? "STOCK" :
+     "FOREX"
+
+//====================================================
+// PANEL
+//====================================================
+
+var table marketPanel =
+     table.new(position.top_right, 1, 1)
+
+if barstate.islast
+
+    table.cell(
+         marketPanel,
+         0,
+         0,
+
+         marketLabel +
+         "\n" +
+         arrow +
+         str.tostring(finalChange, "#.##") + "%",
+
+         text_color = changeColor,
+         bgcolor    = panelBg,
+         text_size  = size.large
+     )
+
+//====================================================
+// ALERT
+//====================================================
+
+alertcondition(
+     strongBuy,
+     title="STRONG BUY",
+     message="STRONG SMART MONEY BUY DETECTED"
+)
+
+alertcondition(
+     strongSell,
+     title="STRONG SELL",
+     message="HEAVY DISTRIBUTION DETECTED"
+)
